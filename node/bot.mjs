@@ -152,10 +152,17 @@ async function loadUniverse() {
 
   const contracts = [];
   const seen = new Set();
-  for (let offset = 0; offset < 3000 && seen.size < wanted.size; offset += 100) {
-    const markets = await pub(
-      `https://gamma-api.polymarket.com/markets?active=true&closed=false&order=volume24hr&ascending=false&limit=100&offset=${offset}`,
-    );
+  // Gamma rejects offset > 2000 (422); markets deeper than that are too
+  // illiquid for this strategy anyway, so stop paging there.
+  for (let offset = 0; offset <= 2000 && seen.size < wanted.size; offset += 100) {
+    let markets;
+    try {
+      markets = await pub(
+        `https://gamma-api.polymarket.com/markets?active=true&closed=false&order=volume24hr&ascending=false&limit=100&offset=${offset}`,
+      );
+    } catch {
+      break;
+    }
     if (!markets.length) break;
     for (const m of markets) {
       const tokens = asList(m.version === 'v2' ? m.positionIds : m.clobTokenIds);
